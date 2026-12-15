@@ -1,5 +1,4 @@
 const FIREBASE_URL = "https://ednev-4d72e-default-rtdb.firebaseio.com";
-
 const CURRENT_USER_KEY = 'diary_5e_online_user';
 
 const daysOfWeek = [
@@ -11,22 +10,21 @@ const daysOfWeek = [
     { key: 'sat', name: 'Суббота' }
 ];
 
-function createEmptyUserData(userName) {
-    return {
-        studentName: userName,
-        title: '📚 Дневник — 5 «Е» класс',
-        maxGrade: 10,
-        subjects: [],
-        schedule: { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [] }
-    };
-}
+const defaultDiaryState = {
+    title: '📚 Дневник — 5 «Е» класс',
+    maxGrade: 10,
+    subjects: [],
+    schedule: { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [] }
+};
 
-let usersDB = JSON.parse(localStorage.getItem(USERS_KEY)) || {};
-let currentUsername = localStorage.getItem(CURRENT_USER_KEY) || null;
-let state = null;
+let dbData = {
+    users: {},
+    diary: JSON.parse(JSON.stringify(defaultDiaryState))
+};
+
+let currentUserKey = localStorage.getItem(CURRENT_USER_KEY) || null;
 let currentTab = 'q1';
 
-// Элементы авторизации
 const authScreen = document.getElementById('auth-screen');
 const appContainer = document.getElementById('app-container');
 const tabLogin = document.getElementById('tab-login');
@@ -35,10 +33,13 @@ const loginForm = document.getElementById('login-form');
 const registerForm = document.getElementById('register-form');
 const loginError = document.getElementById('login-error');
 const regError = document.getElementById('reg-error');
+const loginSubmitBtn = document.getElementById('login-submit-btn');
+const regSubmitBtn = document.getElementById('reg-submit-btn');
 
-// Элементы основного экрана
 const diaryTitleEl = document.getElementById('diary-title');
 const currentUserBadge = document.getElementById('current-user-badge');
+const roleBadge = document.getElementById('role-badge');
+const syncBtn = document.getElementById('sync-btn');
 const logoutBtn = document.getElementById('logout-btn');
 const mainView = document.getElementById('main-view');
 const settingsView = document.getElementById('settings-view');
@@ -46,10 +47,11 @@ const subjectsListEl = document.getElementById('subjects-list');
 const overallStatsEl = document.getElementById('overall-stats');
 const tabBtns = document.querySelectorAll('.tab-btn');
 
-// Элементы настроек
 const openSettingsBtn = document.getElementById('open-settings-btn');
 const closeSettingsBtn = document.getElementById('close-settings-btn');
-const profileNameInput = document.getElementById('profile-name-input');
+const adminPermissionsCard = document.getElementById('admin-permissions-card');
+const usersPermissionsList = document.getElementById('users-permissions-list');
+const adminDangerCard = document.getElementById('admin-danger-card');
 const titleInput = document.getElementById('title-input');
 const maxGradeSelect = document.getElementById('max-grade-select');
 const newSubjectInput = document.getElementById('new-subject-input');
@@ -57,17 +59,45 @@ const addSubjectBtn = document.getElementById('add-subject-btn');
 const settingsSubjectsList = document.getElementById('settings-subjects-list');
 const resetAllBtn = document.getElementById('reset-all-btn');
 
-function saveUsersDB() {
-    localStorage.setItem(USERS_KEY, JSON.stringify(usersDB));
+async function loadFromDB() {
+    const res = await fetch(`${FIREBASE_URL}/school5e.json`);
+    if (!res.ok) {
+        throw new Error(`Ошибка чтения базы (${res.status}). Проверь вкладку Rules в Firebase!`);
+    }
+    const json = await res.json();
+    if (json) {
+        dbData.users = json.users || {};
+        dbData.diary = json.diary || JSON.parse(JSON.stringify(defaultDiaryState));
+        if (!dbData.diary.subjects) dbData.diary.subjects = [];
+        if (!dbData.diary.schedule) dbData.diary.schedule = { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [] };
+    }
 }
 
-function saveData() {
-    if (!currentUsername || !usersDB[currentUsername]) return;
-    usersDB[currentUsername].data = state;
-    saveUsersDB();
+async function saveToDB() {
+    const res = await fetch(`${FIREBASE_URL}/school5e.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(dbData)
+    });
+    if (!res.ok) {
+        throw new Error(`Ошибка записи в базу (${res.status}). Поставь ".write": true во вкладке Rules в Firebase!`);
+    }
 }
 
-// Переключение вкладок Вход / Регистрация
+function getUserRole() {
+    if (!currentUserKey || !dbData.users[currentUserKey]) return 'viewer';
+    return dbData.users[currentUserKey].role || 'viewer';
+}
+
+function canEdit() {
+    const role = getUserRole();
+    return role === 'admin' || role === 'editor';
+}
+
+function isAdmin() {
+    return getUserRole() === 'admin';
+}
+
 tabLogin.addEventListener('click', () => {
     tabLogin.classList.add('active');
     tabRegister.classList.remove('active');
@@ -83,66 +113,87 @@ tabRegister.addEventListener('click', () => {
     loginForm.classList.add('hidden');
     regError.classList.add('hidden');
 });
-
-// Регистрация нового ученика
-registerForm.addEventListener('submit', (e) => {
+registerForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    regError.classList.add('hidden');
     const name = document.getElementById('reg-name').value.trim();
     const pass = document.getElementById('reg-pass').value.trim();
 
-    if (name.length < 2) {
-        regError.textContent = 'Имя должно быть не короче 2 букв.';
-        regError.classList.remove('hidden');
-        return;
-    }
-    if (pass.length < 3) {
-        regError.textContent = 'Пароль должен быть не короче 3 символов.';
+    if (name.length < 2 || pass.length < 3) {
+        regError.textContent = 'Имя от 2 букв, пароль от 3 символов.';
         regError.classList.remove('hidden');
         return;
     }
 
-    const key = name.toLowerCase();
-    if (usersDB[key]) {
-        regError.textContent = 'Ученик с таким именем уже зарегистрирован! Перейди во вкладку «Вход».';
-        regError.classList.remove('hidden');
-        return;
-    }
+    regSubmitBtn.disabled = true;
+    regSubmitBtn.textContent = '⏳ Подключение к базе...';
 
-    usersDB[key] = {
-        password: pass,
-        data: createEmptyUserData(name)
-    };
-    saveUsersDB();
-    loginUser(key);
+    try {
+        await loadFromDB();
+        const key = name.toLowerCase().replace(/[.#$\[\]\/]/g, '_');
+
+        if (dbData.users[key]) {
+            regError.textContent = 'Ученик с таким именем уже есть! Нажми «Вход».';
+            regError.classList.remove('hidden');
+            return;
+        }
+
+        const isFirstUser = Object.keys(dbData.users).length === 0;
+        dbData.users[key] = {
+            name: name,
+            password: pass,
+            role: isFirstUser ? 'admin' : 'viewer'
+        };
+
+        await saveToDB();
+        enterDiary(key);
+    } catch (err) {
+        regError.textContent = err.message;
+        regError.classList.remove('hidden');
+    } finally {
+        regSubmitBtn.disabled = false;
+        regSubmitBtn.textContent = 'Зарегистрироваться';
+    }
 });
 
-// Вход в аккаунт
-loginForm.addEventListener('submit', (e) => {
+loginForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    loginError.classList.add('hidden');
     const name = document.getElementById('login-name').value.trim();
     const pass = document.getElementById('login-pass').value.trim();
-    const key = name.toLowerCase();
+    const key = name.toLowerCase().replace(/[.#$\[\]\/]/g, '_');
 
-    if (!usersDB[key]) {
-        loginError.textContent = 'Такой ученик не найден. Сначала зарегистрируйся!';
-        loginError.classList.remove('hidden');
-        return;
-    }
-    if (usersDB[key].password !== pass) {
-        loginError.textContent = 'Неверный пароль!';
-        loginError.classList.remove('hidden');
-        return;
-    }
+    loginSubmitBtn.disabled = true;
+    loginSubmitBtn.textContent = '⏳ Вход...';
 
-    loginUser(key);
+    try {
+        await loadFromDB();
+
+        if (!dbData.users[key]) {
+            loginError.textContent = 'Ученик не найден. Сначала зарегистрируйся!';
+            loginError.classList.remove('hidden');
+            return;
+        }
+
+        if (dbData.users[key].password !== pass) {
+            loginError.textContent = 'Неверный пароль!';
+            loginError.classList.remove('hidden');
+            return;
+        }
+
+        enterDiary(key);
+    } catch (err) {
+        loginError.textContent = err.message;
+        loginError.classList.remove('hidden');
+    } finally {
+        loginSubmitBtn.disabled = false;
+        loginSubmitBtn.textContent = 'Войти в дневник';
+    }
 });
 
-function loginUser(userKey) {
-    currentUsername = userKey;
+function enterDiary(userKey) {
+    currentUserKey = userKey;
     localStorage.setItem(CURRENT_USER_KEY, userKey);
-    state = usersDB[userKey].data;
-    if (!state.schedule) state.schedule = { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [] };
-
     authScreen.classList.add('hidden');
     appContainer.classList.remove('hidden');
     loginForm.reset();
@@ -151,11 +202,26 @@ function loginUser(userKey) {
 }
 
 logoutBtn.addEventListener('click', () => {
-    currentUsername = null;
-    state = null;
+    currentUserKey = null;
     localStorage.removeItem(CURRENT_USER_KEY);
     appContainer.classList.add('hidden');
     authScreen.classList.remove('hidden');
+});
+
+syncBtn.addEventListener('click', async () => {
+    syncBtn.textContent = '⏳ Загрузка...';
+    try {
+        await loadFromDB();
+        if (!settingsView.classList.contains('hidden')) {
+            renderSettings();
+        } else {
+            renderMain();
+        }
+    } catch (err) {
+        alert(err.message);
+    } finally {
+        syncBtn.textContent = '🔄 Обновить';
+    }
 });
 
 function getTodayDate() {
@@ -167,7 +233,7 @@ function getTodayDate() {
 
 function getGradeClass(grade) {
     const num = Number(grade);
-    if (state.maxGrade === 10) {
+    if (dbData.diary.maxGrade === 10) {
         if (num >= 8) return 'grade-high';
         if (num >= 6) return 'grade-good';
         if (num >= 4) return 'grade-mid';
@@ -179,7 +245,6 @@ function getGradeClass(grade) {
         return 'grade-low';
     }
 }
-
 function getAverage(arr) {
     if (!arr || arr.length === 0) return null;
     const sum = arr.reduce((a, b) => a + Number(b), 0);
@@ -189,13 +254,14 @@ function getAverage(arr) {
 function createMarkSelect(currentValue, onChangeCallback) {
     const select = document.createElement('select');
     select.className = 'quarter-mark-select';
+    select.disabled = !canEdit();
 
     const emptyOpt = document.createElement('option');
     emptyOpt.value = '';
     emptyOpt.textContent = '—';
     select.appendChild(emptyOpt);
 
-    for (let i = 1; i <= state.maxGrade; i++) {
+    for (let i = 1; i <= dbData.diary.maxGrade; i++) {
         const opt = document.createElement('option');
         opt.value = i;
         opt.textContent = i;
@@ -212,7 +278,28 @@ function createMarkSelect(currentValue, onChangeCallback) {
     return select;
 }
 
+function updateHeaderBadges() {
+    const user = dbData.users[currentUserKey];
+    const role = getUserRole();
+    diaryTitleEl.textContent = dbData.diary.title;
+    currentUserBadge.textContent = `👤 ${user ? user.name : 'Ученик'}`;
+
+    const roleNames = {
+        admin: '👑 Админ (полный доступ)',
+        editor: '✏️ Редактор (ставит оценки)',
+        viewer: '👀 Только просмотр'
+    };
+    roleBadge.textContent = roleNames[role] || '👀 Только просмотр';
+
+    if (canEdit()) {
+        openSettingsBtn.classList.remove('hidden');
+    } else {
+        openSettingsBtn.classList.add('hidden');
+    }
+}
+
 function renderOverallStats() {
+    const state = dbData.diary;
     if (state.subjects.length === 0 || currentTab === 'schedule') {
         overallStatsEl.classList.add('hidden');
         return;
@@ -226,9 +313,9 @@ function renderOverallStats() {
 
         state.subjects.forEach(s => {
             ['q1', 'q2', 'q3', 'q4'].forEach(q => {
-                if (s.quarterMarks[q]) qAll.push(Number(s.quarterMarks[q]));
+                if (s.quarterMarks && s.quarterMarks[q]) qAll.push(Number(s.quarterMarks[q]));
             });
-            if (s.quarterMarks.year) yearAll.push(Number(s.quarterMarks.year));
+            if (s.quarterMarks && s.quarterMarks.year) yearAll.push(Number(s.quarterMarks.year));
         });
 
         const avgQ = getAverage(qAll) || '—';
@@ -242,12 +329,12 @@ function renderOverallStats() {
         const allQuarterMarks = [];
 
         state.subjects.forEach(s => {
-            const list = s.grades[currentTab] || [];
+            const list = (s.grades && s.grades[currentTab]) || [];
             list.forEach(item => {
                 const val = typeof item === 'object' ? item.val : item;
                 allCurrentGrades.push(Number(val));
             });
-            if (s.quarterMarks[currentTab]) {
+            if (s.quarterMarks && s.quarterMarks[currentTab]) {
                 allQuarterMarks.push(Number(s.quarterMarks[currentTab]));
             }
         });
@@ -260,9 +347,11 @@ function renderOverallStats() {
         `;
     }
 }
+
 function renderMain() {
-    diaryTitleEl.textContent = state.title;
-    currentUserBadge.textContent = `👤 ${state.studentName}`;
+    updateHeaderBadges();
+    const state = dbData.diary;
+    const editable = canEdit();
     subjectsListEl.innerHTML = '';
     renderOverallStats();
 
@@ -274,9 +363,8 @@ function renderMain() {
     if (state.subjects.length === 0) {
         subjectsListEl.innerHTML = `
             <div class="empty-state">
-                <p>Список предметов пуст.</p>
-                <p style="font-size: 14px; margin-top: 5px;">Открой настройки и добавь предметы 5 «Е» класса.</p>
-                <button onclick="openSettings()">⚙️ Перейти в настройки</button>
+                <p>Список предметов 5 «Е» класса пока пуст.</p>
+                ${editable ? '<button onclick="openSettings()">⚙️ Добавить предметы в настройках</button>' : '<p style="font-size:13px; margin-top:6px;">Ожидай, пока администратор добавит предметы.</p>'}
             </div>
         `;
         return;
@@ -286,9 +374,11 @@ function renderMain() {
         renderYearSummary();
         return;
     }
-
     state.subjects.forEach(subject => {
+        if (!subject.grades) subject.grades = { q1: [], q2: [], q3: [], q4: [] };
+        if (!subject.quarterMarks) subject.quarterMarks = { q1: '', q2: '', q3: '', q4: '', year: '' };
         if (!subject.homework) subject.homework = { text: '', done: false };
+
         const qGrades = subject.grades[currentTab] || [];
         const qMark = subject.quarterMarks[currentTab] || '';
 
@@ -315,9 +405,9 @@ function renderMain() {
         qMarkBox.className = 'quarter-mark-box';
         qMarkBox.innerHTML = '<span>За четверть:</span>';
         
-        const qSelect = createMarkSelect(qMark, (val) => {
+        const qSelect = createMarkSelect(qMark, async (val) => {
             subject.quarterMarks[currentTab] = val;
-            saveData();
+            await saveToDB();
             renderOverallStats();
         });
         qMarkBox.appendChild(qSelect);
@@ -336,70 +426,83 @@ function renderMain() {
             qGrades.forEach((item, idx) => {
                 const gradeObj = typeof item === 'object'
                     ? item
-                    : { val: item, date: '', author: state.studentName, note: '' };
+                    : { val: item, date: '', author: 'Ученик', note: '' };
 
-                const authorName = gradeObj.author || state.studentName;
+                const authorName = gradeObj.author || 'Ученик';
                 const badge = document.createElement('div');
-                badge.className = `grade-badge ${getGradeClass(gradeObj.val)}`;
-                badge.title = `${authorName} | Дата: ${gradeObj.date || 'нет'}${gradeObj.note ? ' | ' + gradeObj.note : ''} (нажми для изменения)`;
+                badge.className = `grade-badge ${getGradeClass(gradeObj.val)}` + (editable ? ' editable' : '');
+                badge.title = `${authorName} | Дата: ${gradeObj.date || 'нет'}${gradeObj.note ? ' | ' + gradeObj.note : ''}`;
 
                 badge.innerHTML = `
                     <span class="grade-val">${gradeObj.val}</span>
                     <span class="grade-meta">${authorName}<br>${gradeObj.date || ''}</span>
                 `;
 
-                badge.onclick = () => {
-                    const newVal = prompt(
-                        `Оценка: ${gradeObj.val} (${authorName}, ${gradeObj.date || 'без даты'})\nВведи новую оценку от 1 до ${state.maxGrade} (или сотри всё для удаления):`,
-                        gradeObj.val
-                    );
-                    if (newVal === null) return;
+                if (editable) {
+                    badge.onclick = async () => {
+                        const newVal = prompt(
+                            `Оценка: ${gradeObj.val} (${authorName}, ${gradeObj.date || 'без даты'})\nВведи новую оценку от 1 до ${state.maxGrade} (или сотри всё для удаления):`,
+                            gradeObj.val
+                        );
+                        if (newVal === null) return;
 
-                    if (newVal.trim() === '') {
-                        qGrades.splice(idx, 1);
-                    } else {
-                        const num = parseInt(newVal);
-                        if (!isNaN(num) && num >= 1 && num <= state.maxGrade) {
-                            const newAuthor = prompt('Укажи имя для этой оценки:', authorName);
-                            const newDate = prompt('Дата оценки (например, 15.12):', gradeObj.date || getTodayDate());
-                            const newNote = prompt('Заметка (Контрольная, Стих и т.д.):', gradeObj.note || '');
-                            qGrades[idx] = {
-                                val: num,
-                                author: (newAuthor !== null && newAuthor.trim() !== '') ? newAuthor.trim() : authorName,
-                                date: newDate !== null ? newDate.trim() : gradeObj.date,
-                                note: newNote !== null ? newNote.trim() : gradeObj.note
-                            };
+                        if (newVal.trim() === '') {
+                            qGrades.splice(idx, 1);
                         } else {
-                            alert(`Нужно ввести число от 1 до ${state.maxGrade}`);
-                            return;
+                            const num = parseInt(newVal);
+                            if (!isNaN(num) && num >= 1 && num <= state.maxGrade) {
+                                const newAuthor = prompt('Укажи имя для этой оценки:', authorName);
+                                const newDate = prompt('Дата оценки (например, 15.12):', gradeObj.date || getTodayDate());
+                                const newNote = prompt('Заметка (Контрольная, Стих и т.д.):', gradeObj.note || '');
+                                qGrades[idx] = {
+                                    val: num,
+                                    author: (newAuthor !== null && newAuthor.trim() !== '') ? newAuthor.trim() : authorName,
+                                    date: newDate !== null ? newDate.trim() : gradeObj.date,
+                                    note: newNote !== null ? newNote.trim() : gradeObj.note
+                                };
+                            } else {
+                                alert(`Нужно ввести число от 1 до ${state.maxGrade}`);
+                                return;
+                            }
                         }
-                    }
-                    saveData();
-                    renderMain();
-                };
+                        await saveToDB();
+                        renderMain();
+                    };
+                }
 
                 gradesContainer.appendChild(badge);
             });
         }
 
-        const addPanel = document.createElement('div');
-        addPanel.className = 'add-grade-panel';
+        card.appendChild(header);
+        card.appendChild(gradesContainer);
 
-        for (let i = 1; i <= state.maxGrade; i++) {
-            const btn = document.createElement('button');
-            btn.className = 'add-grade-btn';
-            btn.textContent = i;
-            btn.onclick = () => {
-                subject.grades[currentTab].push({
-                    val: i,
-                    author: state.studentName,
-                    date: getTodayDate(),
-                    note: ''
-                });
-                saveData();
-                renderMain();
-            };
-            addPanel.appendChild(btn);
+        if (editable) {
+            const addPanel = document.createElement('div');
+            addPanel.className = 'add-grade-panel';
+            const currentUserName = dbData.users[currentUserKey].name;
+
+            for (let i = 1; i <= state.maxGrade; i++) {
+                const btn = document.createElement('button');
+                btn.className = 'add-grade-btn';
+                btn.textContent = i;
+                btn.onclick = async () => {
+                    const who = prompt(`Ставим оценку ${i}. Укажи имя:`, currentUserName);
+                    if (who === null) return;
+
+                    if (!subject.grades[currentTab]) subject.grades[currentTab] = [];
+                    subject.grades[currentTab].push({
+                        val: i,
+                        author: who.trim() || currentUserName,
+                        date: getTodayDate(),
+                        note: ''
+                    });
+                    await saveToDB();
+                    renderMain();
+                };
+                addPanel.appendChild(btn);
+            }
+            card.appendChild(addPanel);
         }
         const hwBox = document.createElement('div');
         hwBox.className = 'homework-box';
@@ -411,42 +514,45 @@ function renderMain() {
         const hwInput = document.createElement('input');
         hwInput.type = 'text';
         hwInput.className = 'hw-input' + (subject.homework.done ? ' done' : '');
-        hwInput.placeholder = 'Записать домашнее задание...';
+        hwInput.placeholder = editable ? 'Записать домашнее задание...' : 'Домашнее задание не записано';
         hwInput.value = subject.homework.text || '';
+        hwInput.disabled = !editable;
 
-        hwInput.addEventListener('input', (e) => {
-            subject.homework.text = e.target.value;
-            saveData();
-        });
-
-        const hwDoneBtn = document.createElement('button');
-        hwDoneBtn.className = 'hw-done-btn' + (subject.homework.done ? ' active' : '');
-        hwDoneBtn.textContent = subject.homework.done ? '✓ Сделано' : 'Готово';
-
-        hwDoneBtn.onclick = () => {
-            subject.homework.done = !subject.homework.done;
-            saveData();
-            renderMain();
-        };
+        if (editable) {
+            hwInput.addEventListener('change', async (e) => {
+                subject.homework.text = e.target.value;
+                await saveToDB();
+            });
+        }
 
         hwBox.appendChild(hwLabel);
         hwBox.appendChild(hwInput);
-        hwBox.appendChild(hwDoneBtn);
 
-        card.appendChild(header);
-        card.appendChild(gradesContainer);
-        card.appendChild(addPanel);
+        if (editable) {
+            const hwDoneBtn = document.createElement('button');
+            hwDoneBtn.className = 'hw-done-btn' + (subject.homework.done ? ' active' : '');
+            hwDoneBtn.textContent = subject.homework.done ? '✓ Сделано' : 'Готово';
+            hwDoneBtn.onclick = async () => {
+                subject.homework.done = !subject.homework.done;
+                await saveToDB();
+                renderMain();
+            };
+            hwBox.appendChild(hwDoneBtn);
+        }
+
         card.appendChild(hwBox);
         subjectsListEl.appendChild(card);
     });
 }
 
 function renderSchedule() {
+    const state = dbData.diary;
+    const editable = canEdit();
+
     if (state.subjects.length === 0) {
         subjectsListEl.innerHTML = `
             <div class="empty-state">
-                <p>Чтобы составить расписание 5 «Е», сначала добавь школьные предметы в настройках.</p>
-                <button onclick="openSettings()">⚙️ Перейти в настройки</button>
+                <p>Расписание 5 «Е» пока пустое.</p>
             </div>
         `;
         return;
@@ -465,21 +571,23 @@ function renderSchedule() {
         const dayTitle = document.createElement('span');
         dayTitle.className = 'day-title';
         dayTitle.textContent = day.name;
-
-        const addBtn = document.createElement('button');
-        addBtn.className = 'add-lesson-btn';
-        addBtn.textContent = '+ Урок';
-        addBtn.onclick = () => {
-            state.schedule[day.key].push({
-                subjectId: state.subjects[0].id,
-                note: ''
-            });
-            saveData();
-            renderSchedule();
-        };
-
         dayHeader.appendChild(dayTitle);
-        dayHeader.appendChild(addBtn);
+
+        if (editable) {
+            const addBtn = document.createElement('button');
+            addBtn.className = 'add-lesson-btn';
+            addBtn.textContent = '+ Урок';
+            addBtn.onclick = async () => {
+                if (!state.schedule[day.key]) state.schedule[day.key] = [];
+                state.schedule[day.key].push({
+                    subjectId: state.subjects[0].id,
+                    note: ''
+                });
+                await saveToDB();
+                renderSchedule();
+            };
+            dayHeader.appendChild(addBtn);
+        }
 
         const lessonsList = document.createElement('div');
         lessonsList.className = 'lessons-list';
@@ -501,6 +609,7 @@ function renderSchedule() {
 
                 const select = document.createElement('select');
                 select.className = 'lesson-select';
+                select.disabled = !editable;
 
                 state.subjects.forEach(sub => {
                     const opt = document.createElement('option');
@@ -512,36 +621,43 @@ function renderSchedule() {
                     select.appendChild(opt);
                 });
 
-                select.addEventListener('change', (e) => {
-                    lesson.subjectId = Number(e.target.value);
-                    saveData();
-                    renderSchedule();
-                });
+                if (editable) {
+                    select.addEventListener('change', async (e) => {
+                        lesson.subjectId = Number(e.target.value);
+                        await saveToDB();
+                        renderSchedule();
+                    });
+                }
 
                 const noteInput = document.createElement('input');
                 noteInput.type = 'text';
                 noteInput.className = 'lesson-note-input';
                 noteInput.placeholder = 'Каб / время';
                 noteInput.value = lesson.note || '';
-                noteInput.addEventListener('input', (e) => {
-                    lesson.note = e.target.value;
-                    saveData();
-                });
-
-                const delBtn = document.createElement('button');
-                delBtn.className = 'lesson-del-btn';
-                delBtn.textContent = '✕';
-                delBtn.title = 'Убрать урок';
-                delBtn.onclick = () => {
-                    lessons.splice(idx, 1);
-                    saveData();
-                    renderSchedule();
-                };
+                noteInput.disabled = !editable;
+                if (editable) {
+                    noteInput.addEventListener('change', async (e) => {
+                        lesson.note = e.target.value;
+                        await saveToDB();
+                    });
+                }
 
                 top.appendChild(numSpan);
                 top.appendChild(select);
                 top.appendChild(noteInput);
-                top.appendChild(delBtn);
+
+                if (editable) {
+                    const delBtn = document.createElement('button');
+                    delBtn.className = 'lesson-del-btn';
+                    delBtn.textContent = '✕';
+                    delBtn.onclick = async () => {
+                        lessons.splice(idx, 1);
+                        await saveToDB();
+                        renderSchedule();
+                    };
+                    top.appendChild(delBtn);
+                }
+
                 row.appendChild(top);
 
                 const foundSub = state.subjects.find(s => String(s.id) === String(lesson.subjectId));
@@ -565,6 +681,7 @@ function renderSchedule() {
 }
 
 function renderYearSummary() {
+    const state = dbData.diary;
     const wrapper = document.createElement('div');
     wrapper.className = 'summary-table-wrapper';
 
@@ -586,6 +703,7 @@ function renderYearSummary() {
     const tbody = table.querySelector('tbody');
 
     state.subjects.forEach(subject => {
+        if (!subject.quarterMarks) subject.quarterMarks = { q1: '', q2: '', q3: '', q4: '', year: '' };
         const tr = document.createElement('tr');
 
         const tdName = document.createElement('td');
@@ -600,9 +718,9 @@ function renderYearSummary() {
             const val = subject.quarterMarks[qKey] || '';
             if (val) numericMarks.push(Number(val));
 
-            const select = createMarkSelect(val, (newVal) => {
+            const select = createMarkSelect(val, async (newVal) => {
                 subject.quarterMarks[qKey] = newVal;
-                saveData();
+                await saveToDB();
                 renderOverallStats();
                 renderMain();
             });
@@ -611,9 +729,9 @@ function renderYearSummary() {
         });
 
         const tdYear = document.createElement('td');
-        const yearSelect = createMarkSelect(subject.quarterMarks.year || '', (newVal) => {
+        const yearSelect = createMarkSelect(subject.quarterMarks.year || '', async (newVal) => {
             subject.quarterMarks.year = newVal;
-            saveData();
+            await saveToDB();
             renderOverallStats();
         });
         tdYear.appendChild(yearSelect);
@@ -635,11 +753,48 @@ function renderYearSummary() {
 }
 
 function renderSettings() {
-    profileNameInput.value = state.studentName;
+    const state = dbData.diary;
     titleInput.value = state.title;
     maxGradeSelect.value = state.maxGrade;
-    settingsSubjectsList.innerHTML = '';
 
+    if (isAdmin()) {
+        adminPermissionsCard.classList.remove('hidden');
+        adminDangerCard.classList.remove('hidden');
+        usersPermissionsList.innerHTML = '';
+
+        Object.keys(dbData.users).forEach(uKey => {
+            const u = dbData.users[uKey];
+            const row = document.createElement('div');
+            row.className = 'settings-subject-item';
+
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'perm-user-name';
+            nameSpan.textContent = `👤 ${u.name}`;
+
+            const roleSelect = document.createElement('select');
+            roleSelect.innerHTML = `
+                <option value="viewer">👀 Только просмотр</option>
+                <option value="editor">✏️ Редактор (ставит оценки)</option>
+                <option value="admin">👑 Админ (всё + права)</option>
+            `;
+            roleSelect.value = u.role || 'viewer';
+
+            roleSelect.addEventListener('change', async (e) => {
+                u.role = e.target.value;
+                await saveToDB();
+                updateHeaderBadges();
+            });
+
+            row.appendChild(nameSpan);
+            row.appendChild(roleSelect);
+            usersPermissionsList.appendChild(row);
+        });
+    } else {
+        adminPermissionsCard.classList.add('hidden');
+        adminDangerCard.classList.add('hidden');
+    }
+
+    settingsSubjectsList.innerHTML = '';
     if (state.subjects.length === 0) {
         settingsSubjectsList.innerHTML = '<p style="color:#64748b; font-size:14px;">Пока не добавлено ни одного предмета.</p>';
         return;
@@ -648,15 +803,14 @@ function renderSettings() {
     state.subjects.forEach(subject => {
         const row = document.createElement('div');
         row.className = 'settings-subject-item';
-
         const input = document.createElement('input');
         input.type = 'text';
         input.value = subject.name;
-        input.addEventListener('change', (e) => {
+        input.addEventListener('change', async (e) => {
             const val = e.target.value.trim();
             if (val) {
                 subject.name = val;
-                saveData();
+                await saveToDB();
             } else {
                 e.target.value = subject.name;
             }
@@ -665,13 +819,13 @@ function renderSettings() {
         const delBtn = document.createElement('button');
         delBtn.className = 'del-btn';
         delBtn.textContent = 'Удалить';
-        delBtn.onclick = () => {
+        delBtn.onclick = async () => {
             if (confirm(`Удалить предмет "${subject.name}" и все его оценки?`)) {
                 state.subjects = state.subjects.filter(s => s.id !== subject.id);
                 Object.keys(state.schedule).forEach(dayKey => {
                     state.schedule[dayKey] = state.schedule[dayKey].filter(l => l.subjectId !== subject.id);
                 });
-                saveData();
+                await saveToDB();
                 renderSettings();
             }
         };
@@ -683,6 +837,7 @@ function renderSettings() {
 }
 
 function openSettings() {
+    if (!canEdit()) return;
     mainView.classList.add('hidden');
     overallStatsEl.classList.add('hidden');
     settingsView.classList.remove('hidden');
@@ -698,29 +853,21 @@ function closeSettings() {
 openSettingsBtn.addEventListener('click', openSettings);
 closeSettingsBtn.addEventListener('click', closeSettings);
 
-profileNameInput.addEventListener('input', (e) => {
-    const val = e.target.value.trim();
-    if (val) {
-        state.studentName = val;
-        saveData();
-    }
+titleInput.addEventListener('change', async (e) => {
+    dbData.diary.title = e.target.value || '📚 Дневник — 5 «Е» класс';
+    await saveToDB();
 });
 
-titleInput.addEventListener('input', (e) => {
-    state.title = e.target.value || '📚 Дневник — 5 «Е» класс';
-    saveData();
+maxGradeSelect.addEventListener('change', async (e) => {
+    dbData.diary.maxGrade = Number(e.target.value);
+    await saveToDB();
 });
 
-maxGradeSelect.addEventListener('change', (e) => {
-    state.maxGrade = Number(e.target.value);
-    saveData();
-});
-
-function addSubject() {
+async function addSubject() {
     const name = newSubjectInput.value.trim();
     if (!name) return;
 
-    state.subjects.push({
+    dbData.diary.subjects.push({
         id: Date.now(),
         name: name,
         grades: { q1: [], q2: [], q3: [], q4: [] },
@@ -729,7 +876,7 @@ function addSubject() {
     });
 
     newSubjectInput.value = '';
-    saveData();
+    await saveToDB();
     renderSettings();
 }
 
@@ -738,10 +885,11 @@ newSubjectInput.addEventListener('keypress', (e) => {
     if (e.key === 'Enter') addSubject();
 });
 
-resetAllBtn.addEventListener('click', () => {
-    if (confirm('Точно удалить ВСЕ твои предметы, оценки, расписание и ДЗ?')) {
-        state = createEmptyUserData(state.studentName);
-        saveData();
+resetAllBtn.addEventListener('click', async () => {
+    if (!isAdmin()) return;
+    if (confirm('Точно удалить ВСЕ предметы, оценки, расписание и ДЗ класса?')) {
+        dbData.diary = JSON.parse(JSON.stringify(defaultDiaryState));
+        await saveToDB();
         renderSettings();
     }
 });
@@ -758,7 +906,17 @@ tabBtns.forEach(btn => {
     });
 });
 
-// Проверка активной сессии при открытии страницы
-if (currentUsername && usersDB[currentUsername]) {
-    loginUser(currentUsername);
-}
+(async function init() {
+    if (currentUserKey) {
+        try {
+            await loadFromDB();
+            if (dbData.users[currentUserKey]) {
+                enterDiary(currentUserKey);
+            } else {
+                localStorage.removeItem(CURRENT_USER_KEY);
+            }
+        } catch (err) {
+            console.error(err);
+        }
+    }
+})();

@@ -4,13 +4,14 @@ const defaultState = {
     subjects: []
 };
 
-let state = JSON.parse(localStorage.getItem('dark_diary_v2')) || defaultState;
+let state = JSON.parse(localStorage.getItem('dark_diary_v3')) || defaultState;
 let currentTab = 'q1';
 
 const diaryTitleEl = document.getElementById('diary-title');
 const mainView = document.getElementById('main-view');
 const settingsView = document.getElementById('settings-view');
 const subjectsListEl = document.getElementById('subjects-list');
+const overallStatsEl = document.getElementById('overall-stats');
 const tabBtns = document.querySelectorAll('.tab-btn');
 
 const openSettingsBtn = document.getElementById('open-settings-btn');
@@ -23,7 +24,14 @@ const settingsSubjectsList = document.getElementById('settings-subjects-list');
 const resetAllBtn = document.getElementById('reset-all-btn');
 
 function saveData() {
-    localStorage.setItem('dark_diary_v2', JSON.stringify(state));
+    localStorage.setItem('dark_diary_v3', JSON.stringify(state));
+}
+
+function getTodayDate() {
+    const d = new Date();
+    const day = String(d.getDate()).padStart(2, '0');
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    return `${day}.${month}`;
 }
 
 function getGradeClass(grade) {
@@ -73,9 +81,58 @@ function createMarkSelect(currentValue, onChangeCallback) {
     return select;
 }
 
+function renderOverallStats() {
+    if (state.subjects.length === 0) {
+        overallStatsEl.classList.add('hidden');
+        return;
+    }
+
+    overallStatsEl.classList.remove('hidden');
+
+    if (currentTab === 'year') {
+        const qAll = [];
+        const yearAll = [];
+
+        state.subjects.forEach(s => {
+            ['q1', 'q2', 'q3', 'q4'].forEach(q => {
+                if (s.quarterMarks[q]) qAll.push(Number(s.quarterMarks[q]));
+            });
+            if (s.quarterMarks.year) yearAll.push(Number(s.quarterMarks.year));
+        });
+
+        const avgQ = getAverage(qAll) || '—';
+        const avgY = getAverage(yearAll) || '—';
+        overallStatsEl.innerHTML = `
+            <span>📊 Средний по всем четвертным: <strong>${avgQ}</strong></span>
+            <span>🏆 Средний по всем годовым: <strong>${avgY}</strong></span>
+        `;
+    } else {
+        const allCurrentGrades = [];
+        const allQuarterMarks = [];
+
+        state.subjects.forEach(s => {
+            const list = s.grades[currentTab] || [];
+            list.forEach(item => {
+                const val = typeof item === 'object' ? item.val : item;
+                allCurrentGrades.push(Number(val));
+            });
+            if (s.quarterMarks[currentTab]) {
+                allQuarterMarks.push(Number(s.quarterMarks[currentTab]));
+            }
+        });
+
+        const avgCurr = getAverage(allCurrentGrades) || '—';
+        const avgQMark = getAverage(allQuarterMarks) || '—';
+        overallStatsEl.innerHTML = `
+            <span>📈 Общий средний балл в четверти: <strong>${avgCurr}</strong></span>
+            <span>📝 Средний по итоговым за четверть: <strong>${avgQMark}</strong></span>
+        `;
+    }
+}
 function renderMain() {
     diaryTitleEl.textContent = state.title;
     subjectsListEl.innerHTML = '';
+    renderOverallStats();
 
     if (state.subjects.length === 0) {
         subjectsListEl.innerHTML = `
@@ -94,6 +151,7 @@ function renderMain() {
     }
 
     state.subjects.forEach(subject => {
+        if (!subject.homework) subject.homework = { text: '', done: false };
         const qGrades = subject.grades[currentTab] || [];
         const qMark = subject.quarterMarks[currentTab] || '';
 
@@ -110,7 +168,8 @@ function renderMain() {
         const statsBox = document.createElement('div');
         statsBox.className = 'stats-box';
 
-        const avg = getAverage(qGrades);
+        const numericGrades = qGrades.map(g => typeof g === 'object' ? g.val : g);
+        const avg = getAverage(numericGrades);
         const avgBadge = document.createElement('span');
         avgBadge.className = 'average-badge';
         avgBadge.textContent = avg ? `Средний: ${avg}` : 'Нет оценок';
@@ -122,6 +181,7 @@ function renderMain() {
         const qSelect = createMarkSelect(qMark, (val) => {
             subject.quarterMarks[currentTab] = val;
             saveData();
+            renderOverallStats();
         });
         qMarkBox.appendChild(qSelect);
 
@@ -136,25 +196,36 @@ function renderMain() {
         if (qGrades.length === 0) {
             gradesContainer.innerHTML = '<span style="color:#64748b; font-size:14px;">Оценок в этой четверти пока нет</span>';
         } else {
-            qGrades.forEach((grade, idx) => {
+            qGrades.forEach((item, idx) => {
+                const gradeObj = typeof item === 'object' ? item : { val: item, date: '', note: '' };
                 const badge = document.createElement('div');
-                badge.className = `grade-badge ${getGradeClass(grade)}`;
-                badge.textContent = grade;
-                badge.title = 'Нажми, чтобы изменить или удалить';
+                badge.className = `grade-badge ${getGradeClass(gradeObj.val)}`;
+                badge.title = gradeObj.note ? `${gradeObj.date} — ${gradeObj.note}` : `Дата: ${gradeObj.date || 'не указана'} (нажми для изменения)`;
+
+                badge.innerHTML = `
+                    <span class="grade-val">${gradeObj.val}</span>
+                    <span class="grade-date">${gradeObj.date || ''}</span>
+                `;
 
                 badge.onclick = () => {
-                    const input = prompt(
-                        `Изменить оценку "${grade}" (введи от 1 до ${state.maxGrade})\nИли сотри всё и нажми ОК, чтобы удалить:`,
-                        grade
+                    const newVal = prompt(
+                        `Оценка: ${gradeObj.val} (дата: ${gradeObj.date || 'нет'})\nВведи новую оценку от 1 до ${state.maxGrade} (или оставь пустым для удаления):`,
+                        gradeObj.val
                     );
-                    if (input === null) return;
+                    if (newVal === null) return;
 
-                    if (input.trim() === '') {
+                    if (newVal.trim() === '') {
                         qGrades.splice(idx, 1);
                     } else {
-                        const num = parseInt(input);
+                        const num = parseInt(newVal);
                         if (!isNaN(num) && num >= 1 && num <= state.maxGrade) {
-                            qGrades[idx] = num;
+                            const newDate = prompt('Дата оценки (например, 15.12):', gradeObj.date || getTodayDate());
+                            const newNote = prompt('Заметка (например: Контрольная, Стих):', gradeObj.note || '');
+                            qGrades[idx] = {
+                                val: num,
+                                date: newDate !== null ? newDate.trim() : gradeObj.date,
+                                note: newNote !== null ? newNote.trim() : gradeObj.note
+                            };
                         } else {
                             alert(`Нужно ввести число от 1 до ${state.maxGrade}`);
                             return;
@@ -176,16 +247,53 @@ function renderMain() {
             btn.className = 'add-grade-btn';
             btn.textContent = i;
             btn.onclick = () => {
-                subject.grades[currentTab].push(i);
+                subject.grades[currentTab].push({
+                    val: i,
+                    date: getTodayDate(),
+                    note: ''
+                });
                 saveData();
                 renderMain();
             };
             addPanel.appendChild(btn);
         }
+        // Блок домашнего задания
+        const hwBox = document.createElement('div');
+        hwBox.className = 'homework-box';
+
+        const hwLabel = document.createElement('span');
+        hwLabel.className = 'hw-label';
+        hwLabel.textContent = '📖 ДЗ:';
+
+        const hwInput = document.createElement('input');
+        hwInput.type = 'text';
+        hwInput.className = 'hw-input' + (subject.homework.done ? ' done' : '');
+        hwInput.placeholder = 'Записать домашнее задание...';
+        hwInput.value = subject.homework.text || '';
+
+        hwInput.addEventListener('input', (e) => {
+            subject.homework.text = e.target.value;
+            saveData();
+        });
+
+        const hwDoneBtn = document.createElement('button');
+        hwDoneBtn.className = 'hw-done-btn' + (subject.homework.done ? ' active' : '');
+        hwDoneBtn.textContent = subject.homework.done ? '✓ Сделано' : 'Готово';
+
+        hwDoneBtn.onclick = () => {
+            subject.homework.done = !subject.homework.done;
+            saveData();
+            renderMain();
+        };
+
+        hwBox.appendChild(hwLabel);
+        hwBox.appendChild(hwInput);
+        hwBox.appendChild(hwDoneBtn);
 
         card.appendChild(header);
         card.appendChild(gradesContainer);
         card.appendChild(addPanel);
+        card.appendChild(hwBox);
         subjectsListEl.appendChild(card);
     });
 }
@@ -229,7 +337,8 @@ function renderYearSummary() {
             const select = createMarkSelect(val, (newVal) => {
                 subject.quarterMarks[qKey] = newVal;
                 saveData();
-                renderYearSummary();
+                renderOverallStats();
+                renderMain();
             });
             td.appendChild(select);
             tr.appendChild(td);
@@ -239,6 +348,7 @@ function renderYearSummary() {
         const yearSelect = createMarkSelect(subject.quarterMarks.year || '', (newVal) => {
             subject.quarterMarks.year = newVal;
             saveData();
+            renderOverallStats();
         });
         tdYear.appendChild(yearSelect);
 
@@ -253,6 +363,7 @@ function renderYearSummary() {
         tr.appendChild(tdYear);
         tbody.appendChild(tr);
     });
+
     wrapper.appendChild(table);
     subjectsListEl.appendChild(wrapper);
 }
@@ -270,7 +381,6 @@ function renderSettings() {
     state.subjects.forEach(subject => {
         const row = document.createElement('div');
         row.className = 'settings-subject-item';
-
         const input = document.createElement('input');
         input.type = 'text';
         input.value = subject.name;
@@ -303,6 +413,7 @@ function renderSettings() {
 
 function openSettings() {
     mainView.classList.add('hidden');
+    overallStatsEl.classList.add('hidden');
     settingsView.classList.remove('hidden');
     renderSettings();
 }
@@ -334,7 +445,8 @@ function addSubject() {
         id: Date.now(),
         name: name,
         grades: { q1: [], q2: [], q3: [], q4: [] },
-        quarterMarks: { q1: '', q2: '', q3: '', q4: '', year: '' }
+        quarterMarks: { q1: '', q2: '', q3: '', q4: '', year: '' },
+        homework: { text: '', done: false }
     });
 
     newSubjectInput.value = '';
@@ -348,7 +460,7 @@ newSubjectInput.addEventListener('keypress', (e) => {
 });
 
 resetAllBtn.addEventListener('click', () => {
-    if (confirm('Точно удалить ВСЕ предметы и оценки? Это действие нельзя отменить.')) {
+    if (confirm('Точно удалить ВСЕ предметы, оценки и ДЗ? Это действие нельзя отменить.')) {
         state = JSON.parse(JSON.stringify(defaultState));
         saveData();
         renderSettings();
@@ -368,3 +480,4 @@ tabBtns.forEach(btn => {
 });
 
 renderMain();
+

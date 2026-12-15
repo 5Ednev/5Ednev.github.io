@@ -1,143 +1,184 @@
-// Стандартные предметы для 5 класса (загружаются только при первом запуске)
-const defaultSubjects = [
-    { id: 1, name: 'Математика', grades: [9, 8, 10] },
-    { id: 2, name: 'Русский язык', grades: [8, 9] },
-    { id: 3, name: 'Русская литература', grades: [10] },
-    { id: 4, name: 'Белорусский язык', grades: [8, 7] },
-    { id: 5, name: 'Английский язык', grades: [9, 9] },
-    { id: 6, name: 'История', grades: [10, 9] },
-    { id: 7, name: 'Человек и мир', grades: [9] }
-];
+const defaultState = {
+    title: '📚 Дневник — 5 класс',
+    maxGrade: 10,
+    subjects: []
+};
 
-// Загружаем данные из памяти браузера или берем стандартные
-let subjects = JSON.parse(localStorage.getItem('diary_5_grade')) || defaultSubjects;
+let state = JSON.parse(localStorage.getItem('dark_diary_v2')) || defaultState;
+let currentTab = 'q1';
 
+const diaryTitleEl = document.getElementById('diary-title');
+const mainView = document.getElementById('main-view');
+const settingsView = document.getElementById('settings-view');
 const subjectsListEl = document.getElementById('subjects-list');
+const tabBtns = document.querySelectorAll('.tab-btn');
+
+const openSettingsBtn = document.getElementById('open-settings-btn');
+const closeSettingsBtn = document.getElementById('close-settings-btn');
+const titleInput = document.getElementById('title-input');
+const maxGradeSelect = document.getElementById('max-grade-select');
 const newSubjectInput = document.getElementById('new-subject-input');
 const addSubjectBtn = document.getElementById('add-subject-btn');
+const settingsSubjectsList = document.getElementById('settings-subjects-list');
+const resetAllBtn = document.getElementById('reset-all-btn');
 
-// Функция сохранения в localStorage
 function saveData() {
-    localStorage.setItem('diary_5_grade', JSON.stringify(subjects));
+    localStorage.setItem('dark_diary_v2', JSON.stringify(state));
 }
 
-// Определение цвета оценки
 function getGradeClass(grade) {
-    if (grade >= 8) return 'grade-high';
-    if (grade >= 6) return 'grade-good';
-    if (grade >= 4) return 'grade-mid';
-    return 'grade-low';
+    const num = Number(grade);
+    if (state.maxGrade === 10) {
+        if (num >= 8) return 'grade-high';
+        if (num >= 6) return 'grade-good';
+        if (num >= 4) return 'grade-mid';
+        return 'grade-low';
+    } else {
+        if (num === 5) return 'grade-high';
+        if (num === 4) return 'grade-good';
+        if (num === 3) return 'grade-mid';
+        return 'grade-low';
+    }
 }
 
-// Подсчет среднего балла
-function calculateAverage(grades) {
-    if (grades.length === 0) return 'Нет оценок';
-    const sum = grades.reduce((acc, val) => acc + val, 0);
-    return 'Средний: ' + (sum / grades.length).toFixed(2);
+function getAverage(arr) {
+    if (!arr || arr.length === 0) return null;
+    const sum = arr.reduce((a, b) => a + Number(b), 0);
+    return (sum / arr.length).toFixed(2);
 }
 
-// Отрисовка всех предметов на экране
-function render() {
+function createMarkSelect(currentValue, onChangeCallback) {
+    const select = document.createElement('select');
+    select.className = 'quarter-mark-select';
+
+    const emptyOpt = document.createElement('option');
+    emptyOpt.value = '';
+    emptyOpt.textContent = '—';
+    select.appendChild(emptyOpt);
+
+    for (let i = 1; i <= state.maxGrade; i++) {
+        const opt = document.createElement('option');
+        opt.value = i;
+        opt.textContent = i;
+        if (String(currentValue) === String(i)) {
+            opt.selected = true;
+        }
+        select.appendChild(opt);
+    }
+
+    select.addEventListener('change', (e) => {
+        onChangeCallback(e.target.value);
+    });
+
+    return select;
+}
+
+function renderMain() {
+    diaryTitleEl.textContent = state.title;
     subjectsListEl.innerHTML = '';
 
-    subjects.forEach(subject => {
+    if (state.subjects.length === 0) {
+        subjectsListEl.innerHTML = `
+            <div class="empty-state">
+                <p>Список предметов пуст.</p>
+                <p style="font-size: 14px; margin-top: 5px;">Открой настройки и добавь свои школьные предметы.</p>
+                <button onclick="openSettings()">⚙️ Перейти в настройки</button>
+            </div>
+        `;
+        return;
+    }
+
+    if (currentTab === 'year') {
+        renderYearSummary();
+        return;
+    }
+
+    state.subjects.forEach(subject => {
+        const qGrades = subject.grades[currentTab] || [];
+        const qMark = subject.quarterMarks[currentTab] || '';
+
         const card = document.createElement('div');
         card.className = 'subject-card';
 
-        // Верхняя часть: название, средний балл и кнопка удаления
         const header = document.createElement('div');
         header.className = 'subject-header';
 
-        const titleInput = document.createElement('input');
-        titleInput.type = 'text';
-        titleInput.className = 'subject-title';
-        titleInput.value = subject.name;
-        titleInput.title = 'Нажми, чтобы переименовать';
-        
-        // Сохранение нового названия при изменении
-        titleInput.addEventListener('change', (e) => {
-            const newName = e.target.value.trim();
-            if (newName) {
-                subject.name = newName;
-                saveData();
-            } else {
-                e.target.value = subject.name;
-            }
-        });
+        const nameEl = document.createElement('div');
+        nameEl.className = 'subject-name';
+        nameEl.textContent = subject.name;
 
+        const statsBox = document.createElement('div');
+        statsBox.className = 'stats-box';
+
+        const avg = getAverage(qGrades);
         const avgBadge = document.createElement('span');
         avgBadge.className = 'average-badge';
-        avgBadge.textContent = calculateAverage(subject.grades);
+        avgBadge.textContent = avg ? `Средний: ${avg}` : 'Нет оценок';
 
-        const delBtn = document.createElement('button');
-        delBtn.className = 'delete-subject-btn';
-        delBtn.textContent = '✕';
-        delBtn.title = 'Удалить предмет';
-        delBtn.onclick = () => {
-            if (confirm(`Удалить предмет "${subject.name}"?`)) {
-                subjects = subjects.filter(s => s.id !== subject.id);
-                saveData();
-                render();
-            }
-        };
+        const qMarkBox = document.createElement('div');
+        qMarkBox.className = 'quarter-mark-box';
+        qMarkBox.innerHTML = '<span>За четверть:</span>';
+        
+        const qSelect = createMarkSelect(qMark, (val) => {
+            subject.quarterMarks[currentTab] = val;
+            saveData();
+        });
+        qMarkBox.appendChild(qSelect);
 
-        header.appendChild(titleInput);
-        header.appendChild(avgBadge);
-        header.appendChild(delBtn);
+        statsBox.appendChild(avgBadge);
+        statsBox.appendChild(qMarkBox);
+        header.appendChild(nameEl);
+        header.appendChild(statsBox);
 
-        // Блок с выставленными оценками
         const gradesContainer = document.createElement('div');
         gradesContainer.className = 'grades-container';
 
-        if (subject.grades.length === 0) {
-            gradesContainer.innerHTML = '<span style="color:#94a3b8; font-size:14px;">Оценок пока нет</span>';
+        if (qGrades.length === 0) {
+            gradesContainer.innerHTML = '<span style="color:#64748b; font-size:14px;">Оценок в этой четверти пока нет</span>';
         } else {
-            subject.grades.forEach((grade, index) => {
+            qGrades.forEach((grade, idx) => {
                 const badge = document.createElement('div');
                 badge.className = `grade-badge ${getGradeClass(grade)}`;
                 badge.textContent = grade;
-                badge.title = 'Нажми, чтобы изменить или удалить оценку';
+                badge.title = 'Нажми, чтобы изменить или удалить';
 
-                // Изменение или удаление конкретной оценки при клике
                 badge.onclick = () => {
-                    const action = prompt(
-                        `Введи новую оценку (от 1 до 10) для замены "${grade}"\nИли оставь поле пустым и нажми ОК, чтобы удалить её:`,
+                    const input = prompt(
+                        `Изменить оценку "${grade}" (введи от 1 до ${state.maxGrade})\nИли сотри всё и нажми ОК, чтобы удалить:`,
                         grade
                     );
-                    
-                    if (action === null) return; // Нажали "Отмена"
-                    
-                    if (action.trim() === '') {
-                        subject.grades.splice(index, 1); // Удаляем оценку
+                    if (input === null) return;
+
+                    if (input.trim() === '') {
+                        qGrades.splice(idx, 1);
                     } else {
-                        const num = parseInt(action);
-                        if (!isNaN(num) && num >= 1 && num <= 10) {
-                            subject.grades[index] = num; // Меняем оценку
+                        const num = parseInt(input);
+                        if (!isNaN(num) && num >= 1 && num <= state.maxGrade) {
+                            qGrades[idx] = num;
                         } else {
-                            alert('Пожалуйста, введи число от 1 до 10.');
+                            alert(`Нужно ввести число от 1 до ${state.maxGrade}`);
                             return;
                         }
                     }
                     saveData();
-                    render();
+                    renderMain();
                 };
 
                 gradesContainer.appendChild(badge);
             });
         }
 
-        // Панель кнопок для быстрого добавления оценок (1 - 10)
         const addPanel = document.createElement('div');
         addPanel.className = 'add-grade-panel';
 
-        for (let i = 1; i <= 10; i++) {
+        for (let i = 1; i <= state.maxGrade; i++) {
             const btn = document.createElement('button');
             btn.className = 'add-grade-btn';
             btn.textContent = i;
             btn.onclick = () => {
-                subject.grades.push(i);
+                subject.grades[currentTab].push(i);
                 saveData();
-                render();
+                renderMain();
             };
             addPanel.appendChild(btn);
         }
@@ -149,20 +190,156 @@ function render() {
     });
 }
 
-// Добавление нового предмета
+function renderYearSummary() {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'summary-table-wrapper';
+
+    const table = document.createElement('table');
+    table.innerHTML = `
+        <thead>
+            <tr>
+                <th>Предмет</th>
+                <th>1 четв.</th>
+                <th>2 четв.</th>
+                <th>3 четв.</th>
+                <th>4 четв.</th>
+                <th>Годовая</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    `;
+
+    const tbody = table.querySelector('tbody');
+
+    state.subjects.forEach(subject => {
+        const tr = document.createElement('tr');
+
+        const tdName = document.createElement('td');
+        tdName.textContent = subject.name;
+        tr.appendChild(tdName);
+
+        const qKeys = ['q1', 'q2', 'q3', 'q4'];
+        const numericMarks = [];
+
+        qKeys.forEach(qKey => {
+            const td = document.createElement('td');
+            const val = subject.quarterMarks[qKey] || '';
+            if (val) numericMarks.push(Number(val));
+
+            const select = createMarkSelect(val, (newVal) => {
+                subject.quarterMarks[qKey] = newVal;
+                saveData();
+                renderYearSummary();
+            });
+            td.appendChild(select);
+            tr.appendChild(td);
+        });
+
+        const tdYear = document.createElement('td');
+        const yearSelect = createMarkSelect(subject.quarterMarks.year || '', (newVal) => {
+            subject.quarterMarks.year = newVal;
+            saveData();
+        });
+        tdYear.appendChild(yearSelect);
+
+        if (numericMarks.length > 0) {
+            const avgQuarter = getAverage(numericMarks);
+            const hint = document.createElement('span');
+            hint.className = 'auto-year-hint';
+            hint.textContent = `Ср: ${avgQuarter} (≈${Math.round(avgQuarter)})`;
+            tdYear.appendChild(hint);
+        }
+
+        tr.appendChild(tdYear);
+        tbody.appendChild(tr);
+    });
+    wrapper.appendChild(table);
+    subjectsListEl.appendChild(wrapper);
+}
+
+function renderSettings() {
+    titleInput.value = state.title;
+    maxGradeSelect.value = state.maxGrade;
+    settingsSubjectsList.innerHTML = '';
+
+    if (state.subjects.length === 0) {
+        settingsSubjectsList.innerHTML = '<p style="color:#64748b; font-size:14px;">Пока не добавлено ни одного предмета.</p>';
+        return;
+    }
+
+    state.subjects.forEach(subject => {
+        const row = document.createElement('div');
+        row.className = 'settings-subject-item';
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = subject.name;
+        input.addEventListener('change', (e) => {
+            const val = e.target.value.trim();
+            if (val) {
+                subject.name = val;
+                saveData();
+            } else {
+                e.target.value = subject.name;
+            }
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'del-btn';
+        delBtn.textContent = 'Удалить';
+        delBtn.onclick = () => {
+            if (confirm(`Удалить предмет "${subject.name}" и все его оценки?`)) {
+                state.subjects = state.subjects.filter(s => s.id !== subject.id);
+                saveData();
+                renderSettings();
+            }
+        };
+
+        row.appendChild(input);
+        row.appendChild(delBtn);
+        settingsSubjectsList.appendChild(row);
+    });
+}
+
+function openSettings() {
+    mainView.classList.add('hidden');
+    settingsView.classList.remove('hidden');
+    renderSettings();
+}
+
+function closeSettings() {
+    settingsView.classList.add('hidden');
+    mainView.classList.remove('hidden');
+    renderMain();
+}
+
+openSettingsBtn.addEventListener('click', openSettings);
+closeSettingsBtn.addEventListener('click', closeSettings);
+
+titleInput.addEventListener('input', (e) => {
+    state.title = e.target.value || '📚 Дневник';
+    saveData();
+});
+
+maxGradeSelect.addEventListener('change', (e) => {
+    state.maxGrade = Number(e.target.value);
+    saveData();
+});
+
 function addSubject() {
     const name = newSubjectInput.value.trim();
     if (!name) return;
 
-    subjects.push({
+    state.subjects.push({
         id: Date.now(),
         name: name,
-        grades: []
+        grades: { q1: [], q2: [], q3: [], q4: [] },
+        quarterMarks: { q1: '', q2: '', q3: '', q4: '', year: '' }
     });
 
     newSubjectInput.value = '';
     saveData();
-    render();
+    renderSettings();
 }
 
 addSubjectBtn.addEventListener('click', addSubject);
@@ -170,5 +347,24 @@ newSubjectInput.addEventListener('keypress', (e) => {
     if (e.key === 'Enter') addSubject();
 });
 
-// Первый запуск
-render();
+resetAllBtn.addEventListener('click', () => {
+    if (confirm('Точно удалить ВСЕ предметы и оценки? Это действие нельзя отменить.')) {
+        state = JSON.parse(JSON.stringify(defaultState));
+        saveData();
+        renderSettings();
+    }
+});
+
+tabBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+        if (!settingsView.classList.contains('hidden')) {
+            closeSettings();
+        }
+        tabBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentTab = btn.dataset.tab;
+        renderMain();
+    });
+});
+
+renderMain();

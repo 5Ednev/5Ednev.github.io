@@ -8,6 +8,7 @@ const daysOfWeek = [
     { key: 'wed', name: 'Среда' },
     { key: 'thu', name: 'Четверг' },
     { key: 'fri', name: 'Пятница' },
+    { key: 'sat', name: 'Суббота' }
 ];
 
 function createEmptyUserData(userName) {

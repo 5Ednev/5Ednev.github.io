@@ -3,15 +3,63 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Дневник — 5 класс</title>
+    <title>Дневник — 5 «Е» класс</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div class="container">
+    <!-- Экран входа и регистрации -->
+    <div id="auth-screen" class="auth-screen">
+        <div class="auth-card">
+            <h1>📚 Дневник — 5 «Е» класс</h1>
+            <p class="auth-subtitle">Войди в свой профиль или зарегистрируйся, чтобы вести оценки</p>
+
+            <div class="auth-tabs">
+                <button id="tab-login" class="auth-tab-btn active">Вход</button>
+                <button id="tab-register" class="auth-tab-btn">Регистрация</button>
+            </div>
+
+            <!-- Форма входа -->
+            <form id="login-form" class="auth-form">
+                <div class="form-group">
+                    <label for="login-name">Твоё имя:</label>
+                    <input type="text" id="login-name" placeholder="Введи имя..." required>
+                </div>
+                <div class="form-group">
+                    <label for="login-pass">Пароль:</label>
+                    <input type="password" id="login-pass" placeholder="Введи пароль..." required>
+                </div>
+                <p id="login-error" class="auth-error hidden"></p>
+                <button type="submit" class="auth-submit-btn">Войти в дневник</button>
+            </form>
+
+            <!-- Форма регистрации -->
+            <form id="register-form" class="auth-form hidden">
+                <div class="form-group">
+                    <label for="reg-name">Укажи своё имя:</label>
+                    <input type="text" id="reg-name" placeholder="Например: Артём, Даша..." required>
+                </div>
+                <div class="form-group">
+                    <label for="reg-pass">Придумай пароль:</label>
+                    <input type="password" id="reg-pass" placeholder="Минимум 3 символа..." required>
+                </div>
+                <p id="reg-error" class="auth-error hidden"></p>
+                <button type="submit" class="auth-submit-btn reg-btn">Зарегистрироваться</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Основной интерфейс дневника -->
+    <div id="app-container" class="container hidden">
         <header>
             <div class="header-top">
-                <h1 id="diary-title">📚 Дневник — 5 класс</h1>
-                <button id="open-settings-btn" class="settings-btn">⚙️ Настройки</button>
+                <div class="title-area">
+                    <h1 id="diary-title">📚 Дневник — 5 «Е» класс</h1>
+                    <span id="current-user-badge" class="user-badge">👤 Ученик</span>
+                </div>
+                <div class="header-actions">
+                    <button id="open-settings-btn" class="settings-btn">⚙️ Настройки</button>
+                    <button id="logout-btn" class="logout-btn">🚪 Выйти</button>
+                </div>
             </div>
             
             <div class="tabs">
@@ -20,9 +68,9 @@
                 <button class="tab-btn" data-tab="q3">3 четверть</button>
                 <button class="tab-btn" data-tab="q4">4 четверть</button>
                 <button class="tab-btn year-tab" data-tab="year">🏆 Годовые и четвертные</button>
+                <button class="tab-btn schedule-tab" data-tab="schedule">📅 Расписание</button>
             </div>
 
-            <!-- Панель общего среднего балла -->
             <div id="overall-stats" class="overall-stats hidden"></div>
         </header>
 
@@ -32,15 +80,19 @@
 
         <section id="settings-view" class="settings-view hidden">
             <div class="settings-header">
-                <h2>⚙️ Настройки дневника</h2>
+                <h2>⚙️ Настройки профиля</h2>
                 <button id="close-settings-btn" class="close-btn">← Назад к оценкам</button>
             </div>
 
             <div class="settings-card">
-                <h3>Общие параметры</h3>
+                <h3>Профиль ученика</h3>
+                <div class="setting-row">
+                    <label for="profile-name-input">Твоё имя (указывается при выставлении оценок):</label>
+                    <input type="text" id="profile-name-input" placeholder="Твоё имя...">
+                </div>
                 <div class="setting-row">
                     <label for="title-input">Заголовок дневника:</label>
-                    <input type="text" id="title-input" placeholder="Например: Дневник — 5 класс">
+                    <input type="text" id="title-input" placeholder="Например: Дневник — 5 «Е» класс">
                 </div>
                 <div class="setting-row">
                     <label for="max-grade-select">Система оценивания:</label>
@@ -61,9 +113,9 @@
             </div>
 
             <div class="settings-card danger-zone">
-                <h3>Сброс данных</h3>
-                <p>Удалить все предметы, оценки и домашние задания из памяти браузера.</p>
-                <button id="reset-all-btn" class="danger-btn">Очистить всё</button>
+                <h3>Сброс данных аккаунта</h3>
+                <p>Удалить все твои предметы, оценки, расписание и домашние задания.</p>
+                <button id="reset-all-btn" class="danger-btn">Очистить мои данные</button>
             </div>
         </section>
     </div>

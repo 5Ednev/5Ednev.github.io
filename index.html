@@ -14,7 +14,6 @@
                 <button id="open-settings-btn" class="settings-btn">⚙️ Настройки</button>
             </div>
             
-            <!-- Переключатель четвертей и годовых -->
             <div class="tabs">
                 <button class="tab-btn active" data-tab="q1">1 четверть</button>
                 <button class="tab-btn" data-tab="q2">2 четверть</button>
@@ -22,14 +21,15 @@
                 <button class="tab-btn" data-tab="q4">4 четверть</button>
                 <button class="tab-btn year-tab" data-tab="year">🏆 Годовые и четвертные</button>
             </div>
+
+            <!-- Панель общего среднего балла -->
+            <div id="overall-stats" class="overall-stats hidden"></div>
         </header>
 
-        <!-- Основной экран с оценками -->
         <main id="main-view">
             <div id="subjects-list" class="subjects-list"></div>
         </main>
 
-        <!-- Отдельное меню настроек (скрыто по умолчанию) -->
         <section id="settings-view" class="settings-view hidden">
             <div class="settings-header">
                 <h2>⚙️ Настройки дневника</h2>
@@ -62,7 +62,7 @@
 
             <div class="settings-card danger-zone">
                 <h3>Сброс данных</h3>
-                <p>Удалить все предметы и оценки из памяти браузера.</p>
+                <p>Удалить все предметы, оценки и домашние задания из памяти браузера.</p>
                 <button id="reset-all-btn" class="danger-btn">Очистить всё</button>
             </div>
         </section>

@@ -13,7 +13,7 @@ body {
 }
 
 .container {
-    max-width: 900px;
+    max-width: 960px;
     margin: 0 auto;
 }
 
@@ -21,6 +21,129 @@ body {
     display: none !important;
 }
 
+/* Экран авторизации */
+.auth-screen {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 85vh;
+}
+
+.auth-card {
+    background-color: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 16px;
+    padding: 30px;
+    width: 100%;
+    max-width: 420px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+}
+
+.auth-card h1 {
+    font-size: 24px;
+    text-align: center;
+    margin-bottom: 8px;
+    color: #f8fafc;
+}
+
+.auth-subtitle {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 14px;
+    margin-bottom: 20px;
+}
+
+.auth-tabs {
+    display: flex;
+    background-color: #0f172a;
+    padding: 5px;
+    border-radius: 10px;
+    margin-bottom: 20px;
+    border: 1px solid #334155;
+}
+
+.auth-tab-btn {
+    flex: 1;
+    padding: 10px;
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    font-weight: bold;
+    font-size: 14px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.auth-tab-btn.active {
+    background-color: #3b82f6;
+    color: white;
+}
+
+.auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.form-group label {
+    font-size: 14px;
+    color: #cbd5e1;
+}
+
+.form-group input {
+    padding: 12px 14px;
+    background-color: #0f172a;
+    border: 1px solid #475569;
+    border-radius: 8px;
+    color: #f8fafc;
+    font-size: 15px;
+    outline: none;
+}
+
+.form-group input:focus {
+    border-color: #3b82f6;
+}
+
+.auth-error {
+    color: #f87171;
+    font-size: 13px;
+    background-color: rgba(220, 38, 38, 0.15);
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 1px solid #991b1b;
+}
+
+.auth-submit-btn {
+    padding: 12px;
+    background-color: #3b82f6;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    margin-top: 5px;
+}
+.auth-submit-btn:hover {
+    background-color: #2563eb;
+}
+
+.auth-submit-btn.reg-btn {
+    background-color: #16a34a;
+}
+
+.auth-submit-btn.reg-btn:hover {
+    background-color: #15803d;
+}
+
+/* Шапка приложения */
 header {
     margin-bottom: 20px;
 }
@@ -30,21 +153,44 @@ header {
     justify-content: space-between;
     align-items: center;
     margin-bottom: 16px;
-    gap: 10px;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.title-area {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
 }
 
 h1 {
-    font-size: 26px;
+    font-size: 25px;
     color: #f8fafc;
 }
 
-.settings-btn {
+.user-badge {
+    background-color: #1e293b;
+    color: #38bdf8;
+    border: 1px solid #334155;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.header-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.settings-btn, .logout-btn {
     background-color: #1e293b;
     color: #e2e8f0;
     border: 1px solid #334155;
-    padding: 10px 16px;
+    padding: 9px 14px;
     border-radius: 10px;
-    font-size: 15px;
+    font-size: 14px;
     font-weight: bold;
     cursor: pointer;
     transition: 0.2s;
@@ -52,6 +198,16 @@ h1 {
 
 .settings-btn:hover {
     background-color: #334155;
+}
+
+.logout-btn {
+    color: #fca5a5;
+    border-color: #7f1d1d;
+}
+
+.logout-btn:hover {
+    background-color: #7f1d1d;
+    color: white;
 }
 
 .tabs {
@@ -66,8 +222,8 @@ h1 {
 
 .tab-btn {
     flex: 1;
-    min-width: 110px;
-    padding: 10px 12px;
+    min-width: 105px;
+    padding: 10px 10px;
     background: transparent;
     color: #94a3b8;
     border: none;
@@ -92,6 +248,10 @@ h1 {
     background-color: #8b5cf6;
 }
 
+.tab-btn.schedule-tab.active {
+    background-color: #10b981;
+}
+
 .overall-stats {
     margin-top: 12px;
     background-color: #1e293b;
@@ -104,7 +264,6 @@ h1 {
     font-size: 15px;
     color: #e2e8f0;
 }
-
 .overall-stats strong {
     color: #38bdf8;
 }
@@ -123,6 +282,7 @@ h1 {
     border: 1px dashed #475569;
     color: #94a3b8;
 }
+
 .empty-state button {
     margin-top: 15px;
     padding: 10px 20px;
@@ -200,7 +360,7 @@ h1 {
     flex-wrap: wrap;
     gap: 8px;
     margin-bottom: 14px;
-    min-height: 46px;
+    min-height: 52px;
     align-items: center;
 }
 
@@ -209,8 +369,8 @@ h1 {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    min-width: 44px;
-    padding: 5px 8px;
+    min-width: 58px;
+    padding: 6px 9px;
     border-radius: 8px;
     color: white;
     cursor: pointer;
@@ -218,19 +378,21 @@ h1 {
 }
 
 .grade-badge:hover {
-    transform: scale(1.08);
+    transform: scale(1.06);
 }
 
 .grade-val {
     font-weight: bold;
-    font-size: 16px;
+    font-size: 17px;
     line-height: 1.1;
 }
 
-.grade-date {
+.grade-meta {
     font-size: 10px;
-    opacity: 0.9;
-    margin-top: 2px;
+    opacity: 0.92;
+    margin-top: 3px;
+    text-align: center;
+    line-height: 1.2;
 }
 
 .grade-high { background-color: #16a34a; }
@@ -264,7 +426,7 @@ h1 {
     color: white;
 }
 
-/* Блок домашнего задания */
+/* Домашнее задание */
 .homework-box {
     margin-top: 12px;
     padding-top: 12px;
@@ -319,6 +481,123 @@ h1 {
     color: white;
 }
 
+/* Расписание уроков */
+.schedule-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+}
+
+.day-card {
+    background-color: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+}
+
+.day-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #334155;
+}
+
+.day-title {
+    font-size: 18px;
+    font-weight: bold;
+    color: #34d399;
+}
+
+.add-lesson-btn {
+    background-color: #0f172a;
+    color: #34d399;
+    border: 1px solid #334155;
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.add-lesson-btn:hover {
+    background-color: #10b981;
+    color: #0f172a;
+}
+.lessons-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.lesson-row {
+    background-color: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.lesson-top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.lesson-num {
+    color: #64748b;
+    font-weight: bold;
+    font-size: 14px;
+    min-width: 18px;
+}
+
+.lesson-select {
+    flex: 1;
+    padding: 5px 8px;
+    font-size: 14px;
+    background-color: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    color: #f8fafc;
+}
+
+.lesson-note-input {
+    width: 95px;
+    padding: 5px 8px;
+    font-size: 13px;
+    background-color: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    color: #cbd5e1;
+}
+
+.lesson-del-btn {
+    background: transparent;
+    border: none;
+    color: #ef4444;
+    font-weight: bold;
+    cursor: pointer;
+    padding: 4px 6px;
+    font-size: 14px;
+}
+
+.lesson-hw-preview {
+    font-size: 12px;
+    color: #94a3b8;
+    padding-left: 24px;
+}
+
+.lesson-hw-preview.done {
+    text-decoration: line-through;
+    color: #475569;
+}
+
+/* Таблица итогов */
 .summary-table-wrapper {
     overflow-x: auto;
     background-color: #1e293b;
@@ -356,6 +635,7 @@ td:first-child, th:first-child {
     margin-top: 2px;
 }
 
+/* Настройки */
 .settings-header {
     display: flex;
     justify-content: space-between;
@@ -481,4 +761,3 @@ input[type="text"]:focus, select:focus {
     font-weight: bold;
     cursor: pointer;
 }
-

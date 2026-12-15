@@ -3,24 +3,69 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Мои оценки — 5 класс</title>
+    <title>Дневник — 5 класс</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <div class="container">
         <header>
-            <h1>📚 Мой дневник (5 класс)</h1>
-            <p class="subtitle">Нажми на название предмета, чтобы изменить его. Выбери оценку, чтобы добавить.</p>
+            <div class="header-top">
+                <h1 id="diary-title">📚 Дневник — 5 класс</h1>
+                <button id="open-settings-btn" class="settings-btn">⚙️ Настройки</button>
+            </div>
+            
+            <!-- Переключатель четвертей и годовых -->
+            <div class="tabs">
+                <button class="tab-btn active" data-tab="q1">1 четверть</button>
+                <button class="tab-btn" data-tab="q2">2 четверть</button>
+                <button class="tab-btn" data-tab="q3">3 четверть</button>
+                <button class="tab-btn" data-tab="q4">4 четверть</button>
+                <button class="tab-btn year-tab" data-tab="year">🏆 Годовые и четвертные</button>
+            </div>
         </header>
 
-        <div class="add-subject-box">
-            <input type="text" id="new-subject-input" placeholder="Название нового предмета...">
-            <button id="add-subject-btn">+ Добавить предмет</button>
-        </div>
+        <!-- Основной экран с оценками -->
+        <main id="main-view">
+            <div id="subjects-list" class="subjects-list"></div>
+        </main>
 
-        <div id="subjects-list" class="subjects-list">
-            <!-- Сюда будут добавляться предметы -->
-        </div>
+        <!-- Отдельное меню настроек (скрыто по умолчанию) -->
+        <section id="settings-view" class="settings-view hidden">
+            <div class="settings-header">
+                <h2>⚙️ Настройки дневника</h2>
+                <button id="close-settings-btn" class="close-btn">← Назад к оценкам</button>
+            </div>
+
+            <div class="settings-card">
+                <h3>Общие параметры</h3>
+                <div class="setting-row">
+                    <label for="title-input">Заголовок дневника:</label>
+                    <input type="text" id="title-input" placeholder="Например: Дневник — 5 класс">
+                </div>
+                <div class="setting-row">
+                    <label for="max-grade-select">Система оценивания:</label>
+                    <select id="max-grade-select">
+                        <option value="10">10-балльная (от 1 до 10)</option>
+                        <option value="5">5-балльная (от 1 до 5)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="settings-card">
+                <h3>Управление предметами</h3>
+                <div class="add-subject-box">
+                    <input type="text" id="new-subject-input" placeholder="Впиши название предмета...">
+                    <button id="add-subject-btn">+ Добавить</button>
+                </div>
+                <div id="settings-subjects-list" class="settings-subjects-list"></div>
+            </div>
+
+            <div class="settings-card danger-zone">
+                <h3>Сброс данных</h3>
+                <p>Удалить все предметы и оценки из памяти браузера.</p>
+                <button id="reset-all-btn" class="danger-btn">Очистить всё</button>
+            </div>
+        </section>
     </div>
 
     <script src="script.js"></script>

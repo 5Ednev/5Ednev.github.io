@@ -1,5 +1,6 @@
-const USERS_KEY = 'diary_5e_users';
-const CURRENT_USER_KEY = 'diary_5e_current_user';
+const FIREBASE_URL = "https://ednev-4d72e-default-rtdb.firebaseio.com";
+
+const CURRENT_USER_KEY = 'diary_5e_online_user';
 
 const daysOfWeek = [
     { key: 'mon', name: 'Понедельник' },
@@ -7,7 +8,6 @@ const daysOfWeek = [
     { key: 'wed', name: 'Среда' },
     { key: 'thu', name: 'Четверг' },
     { key: 'fri', name: 'Пятница' },
-    { key: 'sat', name: 'Суббота' }
 ];
 
 function createEmptyUserData(userName) {
